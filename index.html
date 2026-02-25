@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Görüntü Bölütleme Uygulaması</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        .main-container {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            margin: 20px;
+            overflow: hidden;
+        }
+        .sidebar {
+            background: #f8f9fa;
+            border-right: 1px solid #dee2e6;
+            min-height: 600px;
+        }
+        .method-card {
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: 2px solid transparent;
+        }
+        .method-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+        }
+        .method-card.active {
+            border-color: #007bff;
+            background: #e7f3ff;
+        }
+        .image-preview {
+            max-width: 100%;
+            max-height: 300px;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        .result-image {
+            max-width: 100%;
+            max-height: 70vh;
+            border-radius: 10px;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+            object-fit: contain;
+        }
+        .result-container {
+            position: relative;
+            min-height: 300px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+            margin: 0 auto;
+            max-width: 100%;
+        }
+        .loading-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(255,255,255,0.8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 10px;
+            display: none;
+        }
+        .parameter-group {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 15px;
+        }
+        .btn-process {
+            background: linear-gradient(45deg, #007bff, #0056b3);
+            border: none;
+            border-radius: 25px;
+            padding: 12px 30px;
+            font-weight: bold;
+            transition: all 0.3s ease;
+        }
+        .btn-process:hover {
+            transform: scale(1.05);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+        .seed-selection-container {
+            position: relative;
+            display: inline-block;
+        }
+        .dot {
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            background: red;
+            border: 2px solid white;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            box-shadow: 0 0 3px black;
+            z-index: 10;
+        }
+        .seed-instructions {
+            background: #e7f3ff;
+            border: 1px solid #b3d7ff;
+            border-radius: 5px;
+            padding: 10px;
+            margin-top: 10px;
+            font-size: 0.9em;
+        }
+        .clear-seeds-btn {
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <div class="row justify-content-center">
+            <div class="col-12 col-xl-10">
+                <div class="main-container">
+                    <div class="row">
+                        <!-- Sidebar -->
+                        <div class="col-md-3 sidebar p-4">
+                            <h4 class="mb-4"><i class="fas fa-brain"></i> Bölütleme Yöntemleri</h4>
+                            <div id="method-list">
+                                <div class="method-card card mb-3 p-3 active" data-method="threshold">
+                                    <div class="card-body p-0">
+                                        <h6 class="card-title mb-2"><i class="fas fa-adjust"></i> Eşik Tabanlı</h6>
+                                        <small class="text-muted">Otsu, Adaptive, Sauvola vb.</small>
+                                    </div>
+                                </div>
+                                <div class="method-card card mb-3 p-3" data-method="edge">
+                                    <div class="card-body p-0">
+                                        <h6 class="card-title mb-2"><i class="fas fa-wave-square"></i> Kenar Tabanlı</h6>
+                                        <small class="text-muted">Canny, Sobel, Laplacian</small>
+                                    </div>
+                                </div>
+                                <div class="method-card card mb-3 p-3" data-method="deep">
+                                    <div class="card-body p-0">
+                                        <h6 class="card-title mb-2"><i class="fas fa-robot"></i> Derin Öğrenme</h6>
+                                        <small class="text-muted">YOLO, SAM, Mask R-CNN</small>
+                                    </div>
+                                </div>
+                                <div class="method-card card mb-3 p-3" data-method="clustering">
+                                    <div class="card-body p-0">
+                                        <h6 class="card-title mb-2"><i class="fas fa-sitemap"></i> Kümeleme Tabanlı</h6>
+                                        <small class="text-muted">K-Means, Mean Shift, SLIC</small>
+                                    </div>
+                                </div>
+                                <div class="method-card card mb-3 p-3" data-method="region">
+                                    <div class="card-body p-0">
+                                        <h6 class="card-title mb-2"><i class="fas fa-seedling"></i> Bölge Tabanlı</h6>
+                                        <small class="text-muted">Region Growing, Watershed</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Main Content -->
+                        <div class="col-md-9 p-4">
+                            <div class="row">
+                                <!-- Upload Section -->
+                                <div class="col-12 mb-4">
+                                    <div class="card">
+                                        <div class="card-body">
+                                            <h5 class="card-title"><i class="fas fa-upload"></i> Görüntü Yükleme</h5>
+                                            <div class="row">
+                                                <div class="col-md-6">
+                                                    <input type="file" class="form-control" id="imageInput" accept="image/*">
+                                                </div>
+                                                <div class="col-md-6">
+                                                    <div id="imagePreview" class="mt-3 text-center">
+                                                        <i class="fas fa-image fa-3x text-muted"></i>
+                                                        <p class="text-muted mt-2">Görüntü önizlemesi burada görünecek</p>
+                                                    </div>
+                                                    <div id="seedInstructions" class="seed-instructions d-none">
+                                                        <i class="fas fa-mouse-pointer"></i> 
+                                                        <strong>Seed Seçimi:</strong> Resim üzerine tıklayarak başlangıç noktalarını seçin.
+                                                        <br><small class="text-muted">Watershed ve Split & Merge için tıklama gerekmez.</small>
+                                                    </div>
+                                                    <button id="clearSeedsBtn" class="btn btn-outline-secondary btn-sm clear-seeds-btn d-none" onclick="clearSeeds()">
+                                                        <i class="fas fa-trash"></i> Seçimleri Temizle
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Parameters Section -->
+                                <div class="col-12 mb-4">
+                                    <div class="card">
+                                        <div class="card-body">
+                                            <h5 class="card-title"><i class="fas fa-sliders-h"></i> Parametreler</h5>
+                                            <div id="parameters-container">
+                                                <!-- Parameters will be loaded here -->
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Process Button -->
+                                <div class="col-12 mb-4 text-center">
+                                    <button class="btn btn-process btn-lg" id="processBtn" disabled>
+                                        <i class="fas fa-play"></i> İşlemi Başlat
+                                    </button>
+                                </div>
+
+                                <!-- Results Section -->
+                                <div class="col-12">
+                                    <div class="card">
+                                        <div class="card-body">
+                                            <h5 class="card-title"><i class="fas fa-chart-line"></i> Sonuç</h5>
+                                            
+                                            <!-- Bölütlenmiş Görüntü -->
+                                            <div class="result-container d-flex justify-content-center">
+                                                <img id="segmentedResult" class="result-image d-none" alt="Bölütlenmiş Görüntü">
+                                                <div class="loading-overlay" id="segmentedLoading">
+                                                    <div class="spinner-border text-success" role="status">
+                                                        <span class="visually-hidden">Yükleniyor...</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Global variables
+        let selectedMethod = 'threshold';
+        let selectedImage = null;
+        let seeds = []; // For region growing seeds
+
+        // Method configurations
+        const methodConfigs = {
+            threshold: {
+                endpoint: '/segment',
+                params: [
+                    { name: 'method', type: 'select', label: 'Yöntem', options: [
+                        { value: 'otsu', text: 'Global Otsu' },
+                        { value: 'adaptive_mean', text: 'Adaptive Mean' },
+                        { value: 'sauvola', text: 'Sauvola' },
+                        { value: 'niblack', text: 'Niblack' },
+                        { value: 'multi_otsu', text: 'Multi Otsu' },
+                        { value: 'manual', text: 'Manual' }
+                    ]},
+                    { name: 'space', type: 'select', label: 'Renk Uzayı', options: [
+                        { value: 'grayscale', text: 'Grayscale' },
+                        { value: 'rgb', text: 'RGB' },
+                        { value: 'hsv', text: 'HSV' }
+                    ]},
+                    { name: 'threshold_value', type: 'number', label: 'Eşik Değeri', min: 0, max: 255, value: 127, condition: 'method==manual', description: 'Sadece Manual yöntemi için kullanılır.' },
+                    { name: 'window_size', type: 'number', label: 'Pencere Boyutu', min: 3, max: 51, step: 2, value: 25, condition: 'method!=otsu&&method!=multi_otsu&&method!=manual', description: 'Adaptive yöntemler için komşu piksel sayısı.' },
+                    { name: 'k_value', type: 'number', label: 'K Değeri', min: 0.1, max: 2, step: 0.1, value: 0.8, condition: 'method==niblack', description: 'Niblack yöntemi için kontrol parametresi.' }
+                ]
+            },
+            edge: {
+                endpoint: '/edge-detection',
+                params: [
+                    { name: 'method', type: 'select', label: 'Yöntem', options: [
+                        { value: 'canny', text: 'Canny' },
+                        { value: 'sobel', text: 'Sobel' },
+                        { value: 'laplacian', text: 'Laplacian' },
+                        { value: 'prewitt', text: 'Prewitt' },
+                        { value: 'roberts', text: 'Roberts' },
+                        { value: 'dog', text: 'Difference of Gaussians' }
+                    ]},
+                    { name: 'space', type: 'select', label: 'Renk Uzayı', options: [
+                        { value: 'grayscale', text: 'Grayscale' },
+                        { value: 'rgb', text: 'RGB' },
+                        { value: 'hsv', text: 'HSV' }
+                    ]},
+                    { name: 'kernel', type: 'number', label: 'Kernel Boyutu', min: 3, max: 7, step: 2, value: 3, condition: 'method==sobel||method==dog', description: 'Sobel ve DoG için filtre boyutu (3, 5, 7).' },
+                    { name: 'sensitivity', type: 'number', label: 'Hassasiyet / Eşik', min: 1, max: 255, value: 100, condition: 'method==canny', description: 'Canny için eşik değeri. Alt eşik = sensitivity*0.5, Üst eşik = sensitivity*1.5' }
+                ]
+            },
+            deep: {
+                endpoint: '/deep-detection',
+                params: [
+                    { name: 'method', type: 'select', label: 'Model', options: [
+                        { value: 'yolov11', text: 'YOLOv11' },
+                        { value: 'sam2', text: 'SAM 2' },
+                        { value: 'maskrcnn', text: 'Mask R-CNN' },
+                        { value: 'deeplab', text: 'DeepLab' }
+                    ]}
+                ]
+            },
+            clustering: {
+                endpoint: '/clustering-segmentation',
+                params: [
+                    { name: 'method', type: 'select', label: 'Yöntem', options: [
+                        { value: 'k_means', text: 'K-Means' },
+                        { value: 'mean_shift', text: 'Mean Shift' },
+                        { value: 'slic', text: 'SLIC' }
+                    ]},
+                    { name: 'space', type: 'select', label: 'Renk Uzayı', options: [
+                        { value: 'grayscale', text: 'Grayscale' },
+                        { value: 'rgb', text: 'RGB' },
+                        { value: 'hsv', text: 'HSV' }
+                    ]},
+                    { name: 'cluster_k', type: 'number', label: 'Küme Sayısı', min: 2, max: 20, value: 8, condition: 'method==k_means', description: 'Resmin kaç farklı renge bölüneceğini belirler. Daha fazla küme daha detaylı segmentasyon sağlar.' },
+                    { name: 'segment_num', type: 'number', label: 'Segment Sayısı', min: 1, max: 1000, value: 200, condition: 'method==slic', description: 'Resmin kaç süperpiksele bölüneceğini belirler. Daha fazla segment daha detaylı bölütleme sağlar.' },
+                    { name: 'sp', type: 'number', label: 'Mekansal Yarıçap (Spatial Radius)', min: 1, max: 100, value: 20, condition: 'method==mean_shift', description: 'Piksel gruplarken ne kadar uzağa bakılacağını belirler. Büyük değer resimde daha fazla bulanıklık yaratır.' },
+                    { name: 'sr', type: 'number', label: 'Renk Yarıçapı (Color Radius)', min: 1, max: 255, value: 40, condition: 'method==mean_shift', description: 'Hangi renklerin benzer kabul edileceğini belirler. Küçük değer sadece yakın tonları birleştirir, büyük değer farklı renkleri de birleştirebilir.' }
+                ]
+            },
+            region: {
+                endpoint: '/region-segmentation',
+                params: [
+                    { name: 'method', type: 'select', label: 'Yöntem', options: [
+                        { value: 'region_growing', text: 'Region Growing' },
+                        { value: 'watershed', text: 'Watershed' },
+                        { value: 'paper_rgb_channels', text: 'RGB Channels' },
+                        { value: 'split_merge', text: 'Split & Merge' }
+                    ]},
+                    { name: 'space', type: 'select', label: 'Renk Uzayı', options: [
+                        { value: 'grayscale', text: 'Grayscale' },
+                        { value: 'rgb', text: 'RGB' },
+                        { value: 'hsv', text: 'HSV' }
+                    ]},
+                    { name: 'tolerance', type: 'number', label: 'Tolerans / STD Eşiği', min: 1, max: 255, value: 20, condition: 'method!=watershed' },
+                    { name: 'connectivity', type: 'dynamic_select', label: 'Komşuluk / Min Blok', options: {
+                        region_growing: [
+                            { value: '4', text: '4-Komşuluk (Standart)' },
+                            { value: '8', text: '8-Komşuluk (Çapraz Dahil)' }
+                        ],
+                        paper_rgb_channels: [
+                            { value: '4', text: '4-Komşuluk (Standart)' },
+                            { value: '8', text: '8-Komşuluk (Çapraz Dahil)' }
+                        ],
+                        split_merge: [
+                            { value: '2', text: '2 px (Çok Detaylı)' },
+                            { value: '4', text: '4 px (Detaylı)' },
+                            { value: '8', text: '8 px (Orta)' },
+                            { value: '16', text: '16 px (Mozaik)' },
+                            { value: '32', text: '32 px (Kaba)' }
+                        ],
+                        watershed: [
+                            { value: '4', text: '4-Komşuluk' },
+                            { value: '8', text: '8-Komşuluk' }
+                        ]
+                    }},
+                    { name: 'merge_thresh', type: 'number', label: 'Birleştirme Eşiği', min: 1, max: 255, value: 15, condition: 'method==split_merge' },
+                    { name: 'fixed_range', type: 'checkbox', label: 'Fixed Range', value: true, condition: 'method==region_growing', description: 'True: Tohum rengine göre kıyasla, False: Komşu piksele göre kıyasla.' },
+                    { name: 'alpha', type: 'number', label: 'Alpha (Şeffaflık)', min: 0, max: 1, step: 0.01, value: 0.35, condition: 'method==region_growing', description: 'Renk kaplamasının saydamlık oranı.' },
+                    { name: 'rpe_iters', type: 'number', label: 'RPE Iterations', min: 0, max: 10, value: 1, condition: 'method==paper_rgb_channels', description: 'Random Pixel Elimination iterasyon sayısı.' },
+                    { name: 'max_depth', type: 'number', label: 'Max Depth', min: 1, max: 20, value: 10, condition: 'method==split_merge', description: 'QuadTree maksimum derinliği.' }
+                ]
+            }
+        };
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            setupEventListeners();
+            loadMethodParameters('threshold');
+        });
+
+        function setupEventListeners() {
+            // Method selection
+            document.querySelectorAll('.method-card').forEach(card => {
+                card.addEventListener('click', function() {
+                    selectMethod(this.dataset.method);
+                });
+            });
+
+            // Image input
+            document.getElementById('imageInput').addEventListener('change', handleImageUpload);
+
+            // Process button
+            document.getElementById('processBtn').addEventListener('click', processImage);
+        }
+
+        function selectMethod(method) {
+            selectedMethod = method;
+            document.querySelectorAll('.method-card').forEach(card => {
+                card.classList.remove('active');
+            });
+            document.querySelector(`[data-method="${method}"]`).classList.add('active');
+            loadMethodParameters(method);
+            
+            // Show/hide seed selection for region methods
+            const seedInstructions = document.getElementById('seedInstructions');
+            const clearSeedsBtn = document.getElementById('clearSeedsBtn');
+            const previewImg = document.querySelector('#imagePreview img');
+            
+            if (method === 'region') {
+                const regionMethod = document.querySelector('select[name="method"]');
+                if (regionMethod) {
+                    const selectedRegionMethod = regionMethod.value;
+                    if (selectedRegionMethod === 'region_growing' || selectedRegionMethod === 'paper_rgb_channels') {
+                        seedInstructions.classList.remove('d-none');
+                        clearSeedsBtn.classList.remove('d-none');
+                        if (previewImg) {
+                            previewImg.style.cursor = 'crosshair';
+                            previewImg.addEventListener('click', handleImageClick);
+                        }
+                    } else {
+                        seedInstructions.classList.add('d-none');
+                        clearSeedsBtn.classList.add('d-none');
+                        if (previewImg) {
+                            previewImg.style.cursor = 'default';
+                            previewImg.removeEventListener('click', handleImageClick);
+                        }
+                    }
+                }
+            } else {
+                seedInstructions.classList.add('d-none');
+                clearSeedsBtn.classList.add('d-none');
+                if (previewImg) {
+                    previewImg.style.cursor = 'default';
+                    previewImg.removeEventListener('click', handleImageClick);
+                }
+            }
+        }
+
+        function loadMethodParameters(method) {
+            const container = document.getElementById('parameters-container');
+            const config = methodConfigs[method];
+            
+            let html = '';
+            config.params.forEach(param => {
+                html += renderParameter(param);
+            });
+            
+            container.innerHTML = html;
+            
+            // Initialize connectivity options for region methods
+            if (method === 'region') {
+                const regionMethodSelect = document.querySelector('select[name="method"]');
+                if (regionMethodSelect) {
+                    // Ensure DOM is updated before updating connectivity
+                    setTimeout(() => {
+                        updateConnectivityOptions(regionMethodSelect.value);
+                    }, 10);
+                }
+            }
+            
+            updateConditionalParameters();
+            
+            // Add event listeners for conditional updates
+            container.addEventListener('change', updateConditionalParameters);
+        }
+
+        function renderParameter(param) {
+            let html = `<div class="parameter-group" data-param="${param.name}">`;
+            html += `<label class="form-label">${param.label}</label>`;
+            
+            if (param.type === 'select') {
+                html += `<select class="form-select" name="${param.name}">`;
+                param.options.forEach(option => {
+                    html += `<option value="${option.value}">${option.text}</option>`;
+                });
+                html += `</select>`;
+            } else if (param.type === 'dynamic_select') {
+                html += `<select class="form-select" name="${param.name}">`;
+                // Options will be populated dynamically by updateConnectivityOptions
+                html += `</select>`;
+            } else if (param.type === 'number') {
+                html += `<input type="number" class="form-control" name="${param.name}" `;
+                if (param.min !== undefined) html += `min="${param.min}" `;
+                if (param.max !== undefined) html += `max="${param.max}" `;
+                if (param.step !== undefined) html += `step="${param.step}" `;
+                if (param.value !== undefined) html += `value="${param.value}" `;
+                html += `>`;
+            } else if (param.type === 'checkbox') {
+                html += `<div class="form-check">`;
+                html += `<input class="form-check-input" type="checkbox" name="${param.name}" value="true" `;
+                if (param.value) html += `checked `;
+                html += `>`;
+                html += `<label class="form-check-label">${param.label}</label>`;
+                html += `</div>`;
+            }
+            
+            if (param.description) {
+                html += `<small class="form-text text-muted">${param.description}</small>`;
+            }
+            
+            html += `</div>`;
+            return html;
+        }
+
+        function updateConditionalParameters() {
+            const method = document.querySelector('select[name="method"]');
+            if (!method) return;
+            
+            const selectedMethodValue = method.value;
+            const config = methodConfigs[selectedMethod];
+            
+            config.params.forEach(param => {
+                if (param.condition) {
+                    let shouldShow = false;
+                    const condition = param.condition;
+                    
+                    // Handle OR (||) conditions
+                    if (condition.includes('||')) {
+                        const orParts = condition.split('||');
+                        shouldShow = orParts.some(orPart => {
+                            // Handle AND within OR
+                            if (orPart.includes('&&')) {
+                                const andParts = orPart.split('&&');
+                                return andParts.every(andPart => evaluateCondition(andPart, selectedMethodValue));
+                            }
+                            return evaluateCondition(orPart, selectedMethodValue);
+                        });
+                    } 
+                    // Handle AND (&&) conditions
+                    else if (condition.includes('&&')) {
+                        const andParts = condition.split('&&');
+                        shouldShow = andParts.every(andPart => evaluateCondition(andPart, selectedMethodValue));
+                    } 
+                    // Handle simple conditions
+                    else {
+                        shouldShow = evaluateCondition(condition, selectedMethodValue);
+                    }
+                    
+                    const paramElement = document.querySelector(`[data-param="${param.name}"]`);
+                    
+                    if (shouldShow) {
+                        if (!paramElement) {
+                            const container = document.getElementById('parameters-container');
+                            container.insertAdjacentHTML('beforeend', renderParameter(param));
+                        }
+                    } else {
+                        if (paramElement) {
+                            paramElement.remove();
+                        }
+                    }
+                }
+            });
+            
+            // Helper function to evaluate a single condition
+            function evaluateCondition(conditionStr, methodValue) {
+                if (conditionStr.includes('!=')) {
+                    const [_, value] = conditionStr.split('!=');
+                    return methodValue !== value.trim();
+                } else if (conditionStr.includes('==')) {
+                    const [_, value] = conditionStr.split('==');
+                    return methodValue === value.trim();
+                }
+                return true;
+            }
+            
+            // Update connectivity options and label based on selected region method
+            if (selectedMethod === 'region') {
+                setTimeout(() => {
+                    updateConnectivityOptions(selectedMethodValue);
+                }, 10);
+            }
+            
+            // Update seed selection visibility for region methods
+            if (selectedMethod === 'region') {
+                const seedInstructions = document.getElementById('seedInstructions');
+                const clearSeedsBtn = document.getElementById('clearSeedsBtn');
+                const previewImg = document.getElementById('previewImage');
+                
+                if (selectedMethodValue === 'region_growing' || selectedMethodValue === 'paper_rgb_channels') {
+                    seedInstructions.classList.remove('d-none');
+                    clearSeedsBtn.classList.remove('d-none');
+                    if (previewImg) {
+                        previewImg.style.cursor = 'crosshair';
+                        previewImg.addEventListener('click', handleImageClick);
+                    }
+                } else {
+                    seedInstructions.classList.add('d-none');
+                    clearSeedsBtn.classList.add('d-none');
+                    if (previewImg) {
+                        previewImg.style.cursor = 'default';
+                        previewImg.removeEventListener('click', handleImageClick);
+                    }
+                }
+            }
+        }
+
+        function updateConnectivityOptions(regionMethod) {
+            const connectivitySelect = document.querySelector('select[name="connectivity"]');
+            const connectivityLabel = document.querySelector('[data-param="connectivity"] .form-label');
+            
+            if (!connectivitySelect || !connectivityLabel) return;
+            
+            const config = methodConfigs[selectedMethod];
+            const connectivityParam = config.params.find(p => p.name === 'connectivity');
+            
+            if (!connectivityParam) return;
+            
+            // Update label
+            if (regionMethod === 'split_merge') {
+                connectivityLabel.textContent = 'Min Blok Boyutu';
+            } else if (regionMethod === 'region_growing' || regionMethod === 'paper_rgb_channels' || regionMethod === 'watershed') {
+                connectivityLabel.textContent = 'Komşuluk Tipi';
+            } else {
+                connectivityLabel.textContent = 'Parametre';
+            }
+            
+            // Update options
+            const options = connectivityParam.options[regionMethod] || [];
+            const currentValue = connectivitySelect.value;
+            connectivitySelect.innerHTML = '';
+            
+            options.forEach(option => {
+                const optionElement = document.createElement('option');
+                optionElement.value = option.value;
+                optionElement.textContent = option.text;
+                connectivitySelect.appendChild(optionElement);
+            });
+            
+            // Try to preserve current value if it exists in new options
+            const validOption = options.find(opt => opt.value === currentValue);
+            if (validOption) {
+                connectivitySelect.value = currentValue;
+            } else {
+                // Set first option as default
+                connectivitySelect.value = options[0]?.value || '';
+            }
+        }
+
+        function handleImageUpload(event) {
+            const file = event.target.files[0];
+            if (file) {
+                selectedImage = file;
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const preview = document.getElementById('imagePreview');
+                    preview.innerHTML = `<div class="seed-selection-container">
+                        <img src="${e.target.result}" class="image-preview" alt="Önizleme" id="previewImage">
+                    </div>`;
+                    
+                    // Clear previous seeds
+                    clearSeeds();
+                    
+                    // Add click event for seed selection if region method is selected
+                    const previewImg = document.getElementById('previewImage');
+                    if (selectedMethod === 'region') {
+                        const regionMethod = document.querySelector('select[name="method"]');
+                        if (regionMethod && (regionMethod.value === 'region_growing' || regionMethod.value === 'paper_rgb_channels')) {
+                            previewImg.style.cursor = 'crosshair';
+                            previewImg.addEventListener('click', handleImageClick);
+                        }
+                    }
+                };
+                reader.readAsDataURL(file);
+                document.getElementById('processBtn').disabled = false;
+            }
+        }
+
+        function handleImageClick(event) {
+            const img = event.target;
+            const rect = img.getBoundingClientRect();
+            const scaleX = img.naturalWidth / rect.width;
+            const scaleY = img.naturalHeight / rect.height;
+
+            const x = Math.round((event.clientX - rect.left) * scaleX);
+            const y = Math.round((event.clientY - rect.top) * scaleY);
+
+            seeds.push([x, y]);
+
+            // Create visual dot
+            const dot = document.createElement('div');
+            dot.className = 'dot';
+            dot.style.left = (event.clientX - rect.left) + 'px';
+            dot.style.top = (event.clientY - rect.top) + 'px';
+            
+            const container = document.querySelector('.seed-selection-container');
+            container.appendChild(dot);
+            
+            console.log(`Seed added: ${x}, ${y}`);
+        }
+
+        function clearSeeds() {
+            seeds = [];
+            document.querySelectorAll('.dot').forEach(dot => dot.remove());
+        }
+
+        async function processImage() {
+            if (!selectedImage) {
+                alert('Lütfen önce bir görüntü yükleyin!');
+                return;
+            }
+
+            console.log('Processing image with method:', selectedMethod);
+            
+            const formData = new FormData();
+            formData.append('file', selectedImage);
+
+            // Add parameters
+            const config = methodConfigs[selectedMethod];
+            console.log('Config:', config);
+            
+            if (!config) {
+                alert('Seçilen yöntem için yapılandırma bulunamadı!');
+                return;
+            }
+            
+            config.params.forEach(param => {
+                const element = document.querySelector(`[name="${param.name}"]`);
+                if (element) {
+                    let value;
+                    if (param.type === 'checkbox') {
+                        value = element.checked ? 'true' : 'false';
+                    } else {
+                        value = element.value;
+                    }
+                    console.log('Adding param:', param.name, '=', value);
+                    formData.append(param.name, value);
+                } else if (param.condition) {
+                    // Conditional parameter not displayed, skip
+                } else if (param.value !== undefined) {
+                    console.log('Adding default param:', param.name, '=', param.value);
+                    formData.append(param.name, param.value);
+                }
+            });
+            
+            // Add seeds for region methods
+            if (selectedMethod === 'region') {
+                formData.append('seeds_json', JSON.stringify(seeds));
+                console.log('Added seeds:', seeds);
+            }
+
+            // Show loading
+            document.getElementById('segmentedLoading').style.display = 'flex';
+            document.getElementById('processBtn').disabled = true;
+
+            try {
+                console.log('Fetching:', `http://127.0.0.1:8000${config.endpoint}`);
+                const response = await fetch(`http://127.0.0.1:8000${config.endpoint}`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                console.log('Response status:', response.status);
+                
+                if (response.ok) {
+                    const blob = await response.blob();
+                    const imageUrl = URL.createObjectURL(blob);
+                    
+                    // Hide loading and show result
+                    document.getElementById('segmentedLoading').style.display = 'none';
+                    
+                    document.getElementById('segmentedResult').src = imageUrl;
+                    document.getElementById('segmentedResult').classList.remove('d-none');
+                    
+                    console.log('Success: Image processed');
+                } else {
+                    const errorText = await response.text();
+                    console.error('Response error:', errorText);
+                    throw new Error(`İşlem başarısız: ${response.status} - ${errorText}`);
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Hata: ' + error.message);
+                document.getElementById('segmentedLoading').style.display = 'none';
+            } finally {
+                document.getElementById('processBtn').disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>
